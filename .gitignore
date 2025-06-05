@@ -1,0 +1,6 @@
+# Ignore Models and Video folders
+Models/
+Video/
+__pycache__/
+Graphs/
+test.py
