@@ -83,8 +83,8 @@ class Connect4Env:
         return not (self.board[0] == 0).any()
 
     def step(self, action_col):
-        agent_piece = 1
-        opponent_piece = 2
+        agent_piece = 2
+        opponent_piece = 1
 
         if (self.current_player_env == agent_piece):
 
@@ -108,53 +108,66 @@ class Connect4Env:
                 return self._get_obs(), 0.01, False, {}
 
             if self.block_opponent(agent_piece):
-                return self._get_obs(), 0.05, False, {}
+                return self._get_obs(), 0.07, False, {}
 
         else:
             # Opponent's move (smarter logic)
-            valid_actions = self.get_valid_actions()
+            # valid_actions = self.get_valid_actions()
 
-            def simulate_move(col, piece):
-                temp_board = self.board.copy()
-                for r in range(self.rows - 1, -1, -1):
-                    if temp_board[r, col] == 0:
-                        temp_board[r, col] = piece
-                        break
-                return temp_board
+            # def simulate_move(col, piece):
+            #     temp_board = self.board.copy()
+            #     for r in range(self.rows - 1, -1, -1):
+            #         if temp_board[r, col] == 0:
+            #             temp_board[r, col] = piece
+            #             break
+            #     return temp_board
 
-            # 1. Try to win
-            for col in valid_actions:
-                temp = simulate_move(col, opponent_piece)
-                if self.check_winner(opponent_piece, temp):
-                    self._drop_piece(col, opponent_piece)
-                    self.current_player_env = agent_piece
-                    return self._get_obs(), -1, True, {}
+            # # 1. Try to win
+            # for col in valid_actions:
+            #     temp = simulate_move(col, opponent_piece)
+            #     if self.check_winner(opponent_piece, temp):
+            #         self._drop_piece(col, opponent_piece)
+            #         self.current_player_env = agent_piece
+            #         return self._get_obs(), -1, True, {}
 
-            # 2. Try to block agent's win
-            for col in valid_actions:
-                temp = simulate_move(col, agent_piece)
-                if self.check_winner(agent_piece):
-                    self._drop_piece(col, opponent_piece)
-                    self.current_player_env = agent_piece
-                    return self._get_obs(), -0.2, False, {}
+            # # 2. Try to block agent's win
+            # for col in valid_actions:
+            #     temp = simulate_move(col, agent_piece)
+            #     if self.check_winner(agent_piece):
+            #         self._drop_piece(col, opponent_piece)
+            #         self.current_player_env = agent_piece
+            #         return self._get_obs(), -0.2, False, {}
 
-            # 3. Prefer center
-            center = self.cols // 2
-            if center in valid_actions:
-                self._drop_piece(center, opponent_piece)
-            else:
-                # 4. Pick a random valid move
-                self._drop_piece(random.choice(valid_actions), opponent_piece)
+            # # 3. Prefer center
+            # center = self.cols // 2
+            # if center in valid_actions:
+            #     self._drop_piece(center, opponent_piece)
+            # else:
+            #     # 4. Pick a random valid move
+            #     self._drop_piece(random.choice(valid_actions), opponent_piece)
+
+            # valid_actions = self.get_valid_actions()
+
+            # self._drop_piece(random.choice(valid_actions), opponent_piece)
 
             self.current_player_env = agent_piece
 
             if self.check_winner(opponent_piece):
                 return self._get_obs(), -1, True, {}
 
-            if self.ThreeInARow(opponent_piece):
-                return self._get_obs(), -0.1, False, {}
-
             if self.is_board_full():
                 return self._get_obs(), 0.5, True, {}
+            
+            
+            if self.ThreeInARow(opponent_piece):
+                return self._get_obs(), -0.03, False, {}
+
+            if self.TwoInARow(opponent_piece):
+                return self._get_obs(), -0.01, False, {}
+
+            if self.block_opponent(opponent_piece):
+                return self._get_obs(), -0.05, False, {}
+            
+        print(self.current_player_env)
 
         return self._get_obs(), -0.01, False, {}

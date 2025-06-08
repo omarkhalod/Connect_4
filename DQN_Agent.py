@@ -59,7 +59,7 @@ class Network(nn.Module):
 
 # === TUNED HYPERPARAMETER SECTION ===
 LEARNING_RATE = 1.5e-3               # increased LR for faster convergence
-MINIBATCH_SIZE = 128               # smaller batch for more frequent updates
+MINIBATCH_SIZE = 16               # smaller batch for more frequent updates
 DISCOUNT_FACTOR = 0.99            # slightly higher gamma for longer-term rewards
 REPLAY_BUFFER_SIZE = int(1e5)      # larger buffer to increase coverage
 INTERPOLATION_PARAMETER = 4e-3     # faster target-network blending
@@ -74,7 +74,7 @@ EPSILON_STARTING = 1.0             # initial exploration rate
 EPSILON_ENDING = 0.01             # minimum exploration rate
 EPSILON_DECAY = 0.99              # slower decay for more exploration
 
-NUMBER_OF_EPISODES = 20000          # more episodes for deeper learning
+NUMBER_OF_EPISODES = 50000          # more episodes for deeper learning
 MAX_NUMBER_OF_TIMESTEPS_PER_EPISODE = 1000
 UPDATE_EVERY = 4                   # learn at every step
 
@@ -84,7 +84,7 @@ EPISODE_SEEDS = rng.integers(
     low=0, high=1e6, size=NUMBER_OF_EPISODES)  # for fair comparison
 
 # Make environment
-env = Connect4Env()  # Assuming Connect4Env is defined in Connect4Env.py
+
 
 
 # set seeds and initialize environment
@@ -96,7 +96,7 @@ env = Connect4Env()  # Assuming Connect4Env is defined in Connect4Env.py
 
 
 class AgentMR:
-    def __init__(self, state_dim, action_dim):
+    def __init__(self, state_dim, action_dim, env):
         self.device = torch.device(
             "cuda:0" if torch.cuda.is_available() else "cpu")
         self.local_qnetwork = Network(state_dim, action_dim).to(self.device)
@@ -114,9 +114,10 @@ class AgentMR:
         )
         self.gamma = 0.99
         self.t_step = 0
+        self.env = env
 
     def act(self, state, eps=0.9):
-        valid = env.get_valid_actions()
+        valid = self.env.get_valid_actions()
 
         # Exploration
         if random.random() < eps:
@@ -146,6 +147,7 @@ class AgentMR:
             self.learn(experiences)
 
     def learn(self, experiences):
+        print("learning")
         (states, actions, rewards, next_states,
          dones), idxs, is_weights = experiences
         # compute targets
@@ -186,25 +188,25 @@ def trainging_loop(agent):
     replay_type = 'PR' if ETA == 1 else 'LR' if ETA == 0 else 'MR'
     scores_avr = np.array([-200.])
     scores_window = deque(maxlen=100)
-    for ep in range(1, 3 + 1):
+    for ep in range(1, NUMBER_OF_EPISODES + 1):
         state = env.reset()
         done, score, t = False, 0, 0
         while not done:
             # Simulate agents move
-            action = (agent.act(state, eps))
+            action = agent.act(state, eps)
             next_state, reward1, done1, info = env.step(action)
             if info.get("error") == True:
                 print("Invalid move:", info["error"])
 
-            print_state(next_state)
+            # print_state(next_state)
 
             # Simulate opponent move
             next_state, reward2, done2, info = env.step(-1)
             if info.get("error") == True:
                 print("Invalid move:", info["error"])
 
-            print_state(next_state)
-            print(f"done {done1} {done2}")
+            # print_state(next_state)
+            # print(f"done {done1} {done2}")
             reward = reward1 + reward2
             done = done1 or done2
 
@@ -226,7 +228,7 @@ def trainging_loop(agent):
         if (ep % 10 == 0):
             scores_avr = np.append(scores_avr, np.mean(scores_window))
 
-        if np.mean(scores_window) >= 4 and ep >= 1000:
+        if np.mean(scores_window) >= 1 and ep >= 1000:
             print(f"\nSolved in {ep-100} episodes!")
             scores_avr = np.append(scores_avr, np.mean(scores_window))
             os.makedirs('Models', exist_ok=True)

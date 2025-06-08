@@ -1,5 +1,6 @@
 import pygame
 import Connect4Env as env
+from model_loader import Loader
 
 pygame.init()
 screen = pygame.display.set_mode((1200, 800))
@@ -8,6 +9,7 @@ red = (255, 0, 0)
 green = (0, 255, 0)
 blue = (0, 0, 255)
 white = (255, 255, 255)
+model = Loader("checkpoint49900_MR_0.52")
 
 
 def draw_board():
@@ -77,21 +79,30 @@ while not done:
             x = pos[0]
             y = pos[1]
             col = get_column_position(x)
-            if col != -1 and board[0][col] == 0:
+            if current_player == 1:
+                if col != -1 and board[0][col] == 0:
+                    update_board(col, current_player, board)
+                    env._drop_piece(col, current_player)
+                    print(env.board)
+            else:
+                model_board = env._get_obs()
+                valid_actions = env.get_valid_actions()
+                col = model.act(model_board,valid_actions)
                 update_board(col, current_player, board)
                 env._drop_piece(col, current_player)
                 print(env.board)
-                if env.check_winner(current_player):
-                    print("Player {} wins!".format(current_player))
-                    done = True
-                elif env.is_board_full():
-                    print("It's a draw!")
-                    done = True
+            
+            if env.check_winner(current_player):
+                print("Player {} wins!".format(current_player))
+                done = True
+            elif env.is_board_full():
+                print("It's a draw!")
+                done = True
 
-                if (current_player == 1):
-                    current_player = 2
-                else:
-                    current_player = 1
+            if (current_player == 1):
+                current_player = 2
+            else:
+                current_player = 1
 
             print("x = {}, y = {}".format(pos[0], pos[1]))
 
