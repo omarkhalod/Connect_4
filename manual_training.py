@@ -1,8 +1,12 @@
 import pygame
 import Connect4Env as env
 from DQN_Agent import AgentMR
+import os
+import torch
 
 pygame.init()
+pygame.RESIZABLE = False
+pygame.display.set_caption("Connect 4 Game")
 screen = pygame.display.set_mode((1200, 800))
 done = False
 red = (255, 0, 0)
@@ -11,9 +15,13 @@ blue = (0, 0, 255)
 white = (255, 255, 255)
 state_size = 42
 action_size = 7
+reward2 = 0
+done2 = False
+
 env = env.Connect4Env()
 
-agent = AgentMR(state_size,action_size,env)
+agent = AgentMR(state_size, action_size, env)
+
 
 def draw_board():
     screen.fill(white)
@@ -24,8 +32,6 @@ def draw_board():
         for j in range(6):
             pygame.draw.circle(
                 screen, white, (150 + (i * 130), 150 + j * 110), 50)
-
-
 
 
 draw_board()
@@ -67,29 +73,39 @@ def get_column_position(x):
         return -1
 
 
-
-
-current_player = 1
 epsilon = 0.9
 decay = 0.8
-
-env.current_player_env = 2
-
-#REWRITE THE WHOLE LOGIC FOR THIS SHIT
+gamecount = 0
+# REWRITE THE WHOLE LOGIC FOR THIS SHIT
 while not done:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             done = True
-        
+            os.makedirs('Training', exist_ok=True)
+            torch.save(agent.local_qnetwork.state_dict(),
+                       f'Training/checkpoint_manual_trained_for_{gamecount}_Games.pth')
+
         elif event.type == pygame.MOUSEBUTTONDOWN:
             board = env.board
-            print(current_player)
+            current_player = env.current_player_env
             pos = pygame.mouse.get_pos()
             btn = pygame.mouse
             x = pos[0]
             y = pos[1]
             col = get_column_position(x)
             if current_player == 1:
+                state = env._get_obs()
+                action = agent.act(state, epsilon)
+                update_board(action, current_player, board)
+                next_state, reward1, done1, info = env.step(action)
+                if info.get("error") == True:
+                    print("Invalid move:", info["error"])
+
+                epsilon = max(0.05, epsilon*decay)
+
+                print(env.board)
+
+            else:
                 if col != -1 and board[0][col] == 0:
                     update_board(col, current_player, board)
                     env._drop_piece(col, current_player)
@@ -97,38 +113,23 @@ while not done:
                     if info.get("error") == True:
                         print("Invalid move:", info["error"])
                     print(env.board)
-            else:
-                state = env._get_obs()
-                action = agent.act(state,epsilon)
-                update_board(action, current_player, board)
-                next_state, reward1, done1, info = env.step(action)
-                if info.get("error") == True:
-                    print("Invalid move:", info["error"])
-                
-                reward = reward1 + reward2
-                
-                if not done1:
-                    agent.step(state,action,reward,next_state,done)
 
-                epsilon = max(0.05,epsilon*decay)
-                print(env.board)
-                print(reward)
-            
+                reward = reward1 + reward2
+                print("Reward:", reward)
+
+                if not done1:
+                    agent.step(state, action, reward, next_state, done)
+
             if env.check_winner(current_player):
                 print("Player {} wins!".format(current_player))
                 env.reset()
                 draw_board()
+                gamecount += 1
             elif env.is_board_full():
                 print("It's a draw!")
                 env.reset()
                 draw_board()
-
-            if (current_player == 1):
-                current_player = 2
-                env.current_player_env = 1
-            else:
-                current_player = 1
-                env.current_player_env = 2
+                gamecount += 1
 
             print("x = {}, y = {}".format(pos[0], pos[1]))
 

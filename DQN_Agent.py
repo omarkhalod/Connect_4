@@ -74,9 +74,9 @@ EPSILON_STARTING = 1.0             # initial exploration rate
 EPSILON_ENDING = 0.01             # minimum exploration rate
 EPSILON_DECAY = 0.99              # slower decay for more exploration
 
-NUMBER_OF_EPISODES = 50000          # more episodes for deeper learning
+NUMBER_OF_EPISODES = 20000          # more episodes for deeper learning
 MAX_NUMBER_OF_TIMESTEPS_PER_EPISODE = 1000
-UPDATE_EVERY = 4                   # learn at every step
+UPDATE_EVERY = 1                   # learn at every step
 
 SEED = 22                          # reproducibility
 rng = np.random.default_rng(SEED)
@@ -86,13 +86,12 @@ EPISODE_SEEDS = rng.integers(
 # Make environment
 
 
-
 # set seeds and initialize environment
-# env = gym.make("LunarLander-v3")
-# random.seed(SEED)
-# np.random.seed(SEED)
-# torch.manual_seed(SEED)
-# env.reset(seed=SEED)
+random.seed(SEED)
+np.random.seed(SEED)
+torch.manual_seed(SEED)
+
+# env = Connect4Env(rows=6, cols=7)
 
 
 class AgentMR:
@@ -147,7 +146,7 @@ class AgentMR:
             self.learn(experiences)
 
     def learn(self, experiences):
-        print("learning")
+        print("Learning step")
         (states, actions, rewards, next_states,
          dones), idxs, is_weights = experiences
         # compute targets
@@ -219,7 +218,7 @@ def trainging_loop(agent):
         eps = max(EPSILON_ENDING, EPSILON_DECAY * eps)
 
         print(
-            f"\rEpisode {ep:4d} Avg(100): {np.mean(scores_window):.2f} {action}", end=" ")
+            f"\rEpisode {ep:4d} Avg(100): {np.mean(scores_window):.2f}", end=" ")
 
         # if (replay_type == 'MR'):
         #     new_eta = linear_warmup_eta(ep)
@@ -335,7 +334,7 @@ if __name__ == '__main__':
     print("mixed")
 
     ETA = 0.7
-    agent = AgentMR(state_size, action_size)
+    # agent = AgentMR(state_size, action_size)
     score_mr = trainging_loop(agent)
     # show_video_of_model(agent, "LunarLander-v3", "video_mixed")
 

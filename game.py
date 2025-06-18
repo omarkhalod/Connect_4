@@ -9,7 +9,10 @@ red = (255, 0, 0)
 green = (0, 255, 0)
 blue = (0, 0, 255)
 white = (255, 255, 255)
-model = Loader("checkpoint49900_MR_0.52")
+
+
+# Load the model
+model = Loader("checkpoint49900_MR_-0.12")
 
 
 def draw_board():
@@ -87,11 +90,11 @@ while not done:
             else:
                 model_board = env._get_obs()
                 valid_actions = env.get_valid_actions()
-                col = model.act(model_board,valid_actions)
+                col = model.act(model_board, valid_actions)
                 update_board(col, current_player, board)
                 env._drop_piece(col, current_player)
                 print(env.board)
-            
+
             if env.check_winner(current_player):
                 print("Player {} wins!".format(current_player))
                 done = True

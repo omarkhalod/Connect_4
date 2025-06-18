@@ -83,8 +83,8 @@ class Connect4Env:
         return not (self.board[0] == 0).any()
 
     def step(self, action_col):
-        agent_piece = 2
-        opponent_piece = 1
+        agent_piece = 1
+        opponent_piece = 2
 
         if (self.current_player_env == agent_piece):
 
@@ -157,8 +157,7 @@ class Connect4Env:
 
             if self.is_board_full():
                 return self._get_obs(), 0.5, True, {}
-            
-            
+
             if self.ThreeInARow(opponent_piece):
                 return self._get_obs(), -0.03, False, {}
 
@@ -167,7 +166,5 @@ class Connect4Env:
 
             if self.block_opponent(opponent_piece):
                 return self._get_obs(), -0.05, False, {}
-            
-        print(self.current_player_env)
 
         return self._get_obs(), -0.01, False, {}
