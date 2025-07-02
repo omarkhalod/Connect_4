@@ -26,25 +26,23 @@ from MixedReplay import MixedReplayMemory
 from Connect4Env import Connect4Env
 
 
+# Try a deeper/wider network
 class Network(nn.Module):
-    """Deep Q-Network architecture definition."""
-
     def __init__(self, state_size, action_size, seed=42):
-        # Calling the init (constructor) of the super class for nn.module
         super(Network, self).__init__()
         self.seed = torch.manual_seed(seed)
 
-        self.fc1 = nn.Linear(state_size, 128)
-        self.fc2 = nn.Linear(128, 128)
-        self.fc3 = nn.Linear(128, action_size)
+        # Wider and deeper network
+        self.fc1 = nn.Linear(state_size, 256)
+        self.fc2 = nn.Linear(256, 256)
+        self.fc3 = nn.Linear(256, 128)
+        self.fc4 = nn.Linear(128, action_size)
 
     def forward(self, state):
-        """Forward pass through the network."""
-        x = self.fc1(state)
-        x = F.relu(x)
-        x = self.fc2(x)
-        x = F.relu(x)
-        return self.fc3(x)
+        x = F.relu(self.fc1(state))
+        x = F.relu(self.fc2(x))
+        x = F.relu(self.fc3(x))
+        return self.fc4(x)
 
 
 # Setting up the environment
@@ -55,16 +53,14 @@ class Network(nn.Module):
 # print("State shape: ", state_shape)
 # print("State size: ", state_size)
 # print("number of actions: ", action_size)
-
-
 # === TUNED HYPERPARAMETER SECTION ===
-LEARNING_RATE = 1.5e-3               # increased LR for faster convergence
-MINIBATCH_SIZE = 16               # smaller batch for more frequent updates
+LEARNING_RATE = 3e-4              # increased LR for faster convergence
+MINIBATCH_SIZE = 128               # smaller batch for more frequent updates
 DISCOUNT_FACTOR = 0.99            # slightly higher gamma for longer-term rewards
 REPLAY_BUFFER_SIZE = int(1e5)      # larger buffer to increase coverage
-INTERPOLATION_PARAMETER = 4e-3     # faster target-network blending
+INTERPOLATION_PARAMETER = 1e-2     # faster target-network blending
 
-ETA = 0.9                          # 90% PER, 10% uniform
+ETA = 0.8                          # 90% PER, 10% uniform
 PER_EPSILON = 1e-4                 # very small floor to avoid zero priority
 PER_ALPHA = 0.8                    # stronger prioritization
 PER_BETA_START = 0.5               # start IS correction higher
@@ -76,7 +72,7 @@ EPSILON_DECAY = 0.99              # slower decay for more exploration
 
 NUMBER_OF_EPISODES = 20000          # more episodes for deeper learning
 MAX_NUMBER_OF_TIMESTEPS_PER_EPISODE = 1000
-UPDATE_EVERY = 1                   # learn at every step
+UPDATE_EVERY = 4                   # learn at every step
 
 SEED = 22                          # reproducibility
 rng = np.random.default_rng(SEED)
@@ -95,7 +91,7 @@ torch.manual_seed(SEED)
 
 
 class AgentMR:
-    def __init__(self, state_dim, action_dim, env):
+    def __init__(self, state_dim, action_dim, env=None):
         self.device = torch.device(
             "cuda:0" if torch.cuda.is_available() else "cpu")
         self.local_qnetwork = Network(state_dim, action_dim).to(self.device)
@@ -146,7 +142,6 @@ class AgentMR:
             self.learn(experiences)
 
     def learn(self, experiences):
-        print("Learning step")
         (states, actions, rewards, next_states,
          dones), idxs, is_weights = experiences
         # compute targets
@@ -164,7 +159,7 @@ class AgentMR:
         loss.backward()
         # to prevent exploding gradients
         torch.nn.utils.clip_grad_norm_(
-            self.local_qnetwork.parameters(), max_norm=1.0)
+            self.local_qnetwork.parameters(), 10.0)
 
         self.optimizer.step()
         # update priorities
@@ -182,63 +177,63 @@ class AgentMR:
             )
 
 
-def trainging_loop(agent):
-    eps = EPSILON_STARTING
-    replay_type = 'PR' if ETA == 1 else 'LR' if ETA == 0 else 'MR'
-    scores_avr = np.array([-200.])
-    scores_window = deque(maxlen=100)
-    for ep in range(1, NUMBER_OF_EPISODES + 1):
-        state = env.reset()
-        done, score, t = False, 0, 0
-        while not done:
-            # Simulate agents move
-            action = agent.act(state, eps)
-            next_state, reward1, done1, info = env.step(action)
-            if info.get("error") == True:
-                print("Invalid move:", info["error"])
+# def trainging_loop(agent):
+#     eps = EPSILON_STARTING
+#     replay_type = 'PR' if ETA == 1 else 'LR' if ETA == 0 else 'MR'
+#     scores_avr = np.array([-200.])
+#     scores_window = deque(maxlen=100)
+#     for ep in range(1, NUMBER_OF_EPISODES + 1):
+#         state = env.reset()
+#         done, score, t = False, 0, 0
+#         while not done:
+#             # Simulate agents move
+#             action = agent.act(state, eps)
+#             next_state, reward1, done1, info = env.step(action)
+#             if info.get("error") == True:
+#                 print("Invalid move:", info["error"])
 
-            # print_state(next_state)
+#             # print_state(next_state)
 
-            # Simulate opponent move
-            next_state, reward2, done2, info = env.step(-1)
-            if info.get("error") == True:
-                print("Invalid move:", info["error"])
+#             # Simulate opponent move
+#             next_state, reward2, done2, info = env.step(-1)
+#             if info.get("error") == True:
+#                 print("Invalid move:", info["error"])
 
-            # print_state(next_state)
-            # print(f"done {done1} {done2}")
-            reward = reward1 + reward2
-            done = done1 or done2
+#             # print_state(next_state)
+#             # print(f"done {done1} {done2}")
+#             reward = reward1 + reward2
+#             done = done1 or done2
 
-            agent.step(state, action, reward, next_state, done)
-            state = next_state
-            score += reward
-            t += 1
+#             agent.step(state, action, reward, next_state, done)
+#             state = next_state
+#             score += reward
+#             t += 1
 
-        scores_window.append(score)
-        eps = max(EPSILON_ENDING, EPSILON_DECAY * eps)
+#         scores_window.append(score)
+#         eps = max(EPSILON_ENDING, EPSILON_DECAY * eps)
 
-        print(
-            f"\rEpisode {ep:4d} Avg(100): {np.mean(scores_window):.2f}", end=" ")
+#         print(
+#             f"\rEpisode {ep:4d} Avg(100): {np.mean(scores_window):.2f}", end=" ")
 
-        # if (replay_type == 'MR'):
-        #     new_eta = linear_warmup_eta(ep)
-        #     agent.memory.eta = new_eta
+#         # if (replay_type == 'MR'):
+#         #     new_eta = linear_warmup_eta(ep)
+#         #     agent.memory.eta = new_eta
 
-        if (ep % 10 == 0):
-            scores_avr = np.append(scores_avr, np.mean(scores_window))
+#         if (ep % 10 == 0):
+#             scores_avr = np.append(scores_avr, np.mean(scores_window))
 
-        if np.mean(scores_window) >= 1 and ep >= 1000:
-            print(f"\nSolved in {ep-100} episodes!")
-            scores_avr = np.append(scores_avr, np.mean(scores_window))
-            os.makedirs('Models', exist_ok=True)
-            torch.save(agent.local_qnetwork.state_dict(),
-                       f'Models/checkpoint{ep-100}_{replay_type}.pth')
-            break
+#         if np.mean(scores_window) >= 1 and ep >= 1000:
+#             print(f"\nSolved in {ep-100} episodes!")
+#             scores_avr = np.append(scores_avr, np.mean(scores_window))
+#             os.makedirs('Models', exist_ok=True)
+#             torch.save(agent.local_qnetwork.state_dict(),
+#                        f'Models/checkpoint{ep-100}_{replay_type}.pth')
+#             break
 
-    os.makedirs('Models', exist_ok=True)
-    torch.save(agent.local_qnetwork.state_dict(),
-               f'Models/checkpoint{NUMBER_OF_EPISODES-100}_{replay_type}_{np.mean(scores_window):.2f}.pth')
-    return scores_avr
+#     os.makedirs('Models', exist_ok=True)
+#     torch.save(agent.local_qnetwork.state_dict(),
+#                f'Models/checkpoint{NUMBER_OF_EPISODES-100}_{replay_type}_{np.mean(scores_window):.2f}.pth')
+#     return scores_avr
 
 
 # def maual_trainging_loop(agent):
@@ -330,12 +325,12 @@ if __name__ == '__main__':
     # # show_video_of_model(agent, "LunarLander-v3", "video_linear")
 
     # mixed
-    print("-------------------------")
-    print("mixed")
+    # print("-------------------------")
+    # print("mixed")
 
-    ETA = 0.7
+    # ETA = 0.7
     # agent = AgentMR(state_size, action_size)
-    score_mr = trainging_loop(agent)
+    # score_mr = trainging_loop(agent)
     # show_video_of_model(agent, "LunarLander-v3", "video_mixed")
 
     # # plot

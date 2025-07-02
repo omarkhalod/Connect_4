@@ -1,9 +1,13 @@
 import numpy as np
 import random
 
+AGENT_PIECE = 1
+OPPONENT_PIECE = 2
+
 
 class Connect4Env:
-    def __init__(self, rows=6, cols=7):
+    def __init__(self, opponent_fn, rows=6, cols=7):
+        self.opponent_fn = opponent_fn
         self.rows = rows
         self.cols = cols
         self.board = np.zeros((rows, cols), dtype=int)
@@ -47,11 +51,11 @@ class Connect4Env:
                     return True
 
     def block_opponent(self, piece):
-        opponent_piece = 2 if piece == 1 else 1
+        OPPONENT_PIECE = 2 if piece == 1 else 1
         for c in range(self.cols - 3):
             for r in range(self.rows):
-                if self.board[r, c] == opponent_piece and self.board[r, c+1] == opponent_piece and \
-                   self.board[r, c+2] == opponent_piece and self.board[r, c+3] == 0:
+                if self.board[r, c] == OPPONENT_PIECE and self.board[r, c+1] == OPPONENT_PIECE and \
+                   self.board[r, c+2] == OPPONENT_PIECE and self.board[r, c+3] == 0:
                     return True
 
     def check_winner(self, piece, board=None):
@@ -83,88 +87,105 @@ class Connect4Env:
         return not (self.board[0] == 0).any()
 
     def step(self, action_col):
-        agent_piece = 1
-        opponent_piece = 2
+        total_reward = 0
+        # Agent's move
+        if action_col not in self.get_valid_actions():
+            return self._get_obs(), -10, True, {"error": "Invalid action by agent"}
 
-        if (self.current_player_env == agent_piece):
+        self._drop_piece(action_col, AGENT_PIECE)
+        self.current_player_env = OPPONENT_PIECE
 
-            # Agent's move
-            if action_col not in self.get_valid_actions():
-                return self._get_obs(), -10, True, {"error": "Invalid action by agent"}
+        if self.check_winner(AGENT_PIECE):
+            return self._get_obs(), +1, True, {}
+        if self.is_board_full():
+            return self._get_obs(), 0, True, {}
 
-            self._drop_piece(action_col, agent_piece)
-            self.current_player_env = opponent_piece
+        # if self.block_opponent(AGENT_PIECE):
+        #     total_reward += 0.07
+        # elif self.ThreeInARow(AGENT_PIECE):
+        #     total_reward += 0.03
+        # elif self.TwoInARow(AGENT_PIECE):
+        #     total_reward += 0.01
 
-            if self.check_winner(agent_piece):
-                return self._get_obs(), 1, True, {}
+        # Opponent's move
+        choice = self.opponent_fn(self)
 
-            if self.is_board_full():
-                return self._get_obs(), 0.3, True, {}
+        if choice not in self.get_valid_actions():
+            print(f"Invalid action by opponent: {choice}")
 
-            if self.ThreeInARow(agent_piece):
-                return self._get_obs(), 0.03, False, {}
+        self.current_player_env = AGENT_PIECE
+        self._drop_piece(choice, OPPONENT_PIECE)
 
-            if self.TwoInARow(agent_piece):
-                return self._get_obs(), 0.01, False, {}
+        if self.check_winner(OPPONENT_PIECE):
+            return self._get_obs(), -1, True, {}
+        if self.is_board_full():
+            return self._get_obs(), 0, True, {}
 
-            if self.block_opponent(agent_piece):
-                return self._get_obs(), 0.07, False, {}
+        return self._get_obs(), total_reward, False, {}
 
-        else:
-            # Opponent's move (smarter logic)
-            # valid_actions = self.get_valid_actions()
 
-            # def simulate_move(col, piece):
-            #     temp_board = self.board.copy()
-            #     for r in range(self.rows - 1, -1, -1):
-            #         if temp_board[r, col] == 0:
-            #             temp_board[r, col] = piece
-            #             break
-            #     return temp_board
+def simulate_move(env, col, piece):
+    temp_board = env.board.copy()
+    for r in range(env.rows - 1, -1, -1):
+        if temp_board[r, col] == 0:
+            temp_board[r, col] = piece
+            break
+    return temp_board
 
-            # # 1. Try to win
-            # for col in valid_actions:
-            #     temp = simulate_move(col, opponent_piece)
-            #     if self.check_winner(opponent_piece, temp):
-            #         self._drop_piece(col, opponent_piece)
-            #         self.current_player_env = agent_piece
-            #         return self._get_obs(), -1, True, {}
 
-            # # 2. Try to block agent's win
-            # for col in valid_actions:
-            #     temp = simulate_move(col, agent_piece)
-            #     if self.check_winner(agent_piece):
-            #         self._drop_piece(col, opponent_piece)
-            #         self.current_player_env = agent_piece
-            #         return self._get_obs(), -0.2, False, {}
+def opponent_random(env):
+    return random.choice(env.get_valid_actions())
 
-            # # 3. Prefer center
-            # center = self.cols // 2
-            # if center in valid_actions:
-            #     self._drop_piece(center, opponent_piece)
-            # else:
-            #     # 4. Pick a random valid move
-            #     self._drop_piece(random.choice(valid_actions), opponent_piece)
 
-            # valid_actions = self.get_valid_actions()
+def opponent_lookahead1(env):
+    valid = env.get_valid_actions()
+    # Win‐in‐1
+    for col in valid:
+        if env.check_winner(2, simulate_move(env, col, 2)):
+            return col
+    # Block‐in‐1
+    for col in valid:
+        if env.check_winner(1, simulate_move(env, col, 1)):
+            return col
+    # Else random
+    return random.choice(valid)
 
-            # self._drop_piece(random.choice(valid_actions), opponent_piece)
 
-            self.current_player_env = agent_piece
+def opponent_full(env):
+    # Opponent's move (smarter logic)
+    valid_actions = env.get_valid_actions()
+    choice = -1
+    # 1. Try to win
+    for col in valid_actions:
+        temp = simulate_move(env, col, OPPONENT_PIECE)
+        if env.check_winner(OPPONENT_PIECE, temp):
+            choice = col
 
-            if self.check_winner(opponent_piece):
-                return self._get_obs(), -1, True, {}
+            return choice
+    # 2. Try to block agent's win
+    for col in valid_actions:
+        temp = simulate_move(env, col, AGENT_PIECE)
+        if env.check_winner(AGENT_PIECE):
+            return col
+    # 3. Prefer center
+    center = env.cols // 2
+    if center in valid_actions:
+        return center
 
-            if self.is_board_full():
-                return self._get_obs(), 0.5, True, {}
+    # 4. Random choice
+    return random.choice(valid_actions)
 
-            if self.ThreeInARow(opponent_piece):
-                return self._get_obs(), -0.03, False, {}
 
-            if self.TwoInARow(opponent_piece):
-                return self._get_obs(), -0.01, False, {}
+def print_state(state):
+    rows = 6
+    cols = 7
 
-            if self.block_opponent(opponent_piece):
-                return self._get_obs(), -0.05, False, {}
-
-        return self._get_obs(), -0.01, False, {}
+    print("Current state:", end="\n")
+    matrix = []
+    for i in range(rows):
+        row = []
+        for j in range(cols):
+            row.append(state[i * cols + j])
+        print(row, end="\n")
+        matrix.append(row)
+    print("\n")
