@@ -2,7 +2,7 @@ from collections import deque
 
 
 class CurriculumManager:
-    def __init__(self, levels, window_size=500, promote_thresh=0.7, demote_thresh=0.3):
+    def __init__(self, levels, window_size=100, promote_thresh=0.6, demote_thresh=0.3):
         """
         levels: list of opponent functions, from easiest to hardest
         """

@@ -1,4 +1,4 @@
-from Connect4Env import Connect4Env, opponent_random, opponent_lookahead1, opponent_full
+from Connect4Env import Connect4Env, opponent_random, opponent_lookahead1_random, opponent_lookahead1, opponent_full
 from DQN_Agent import AgentMR
 from CurriculumManager import CurriculumManager
 from model_loader import Loader
@@ -7,7 +7,8 @@ import torch
 import os
 
 
-levels = [opponent_random, opponent_lookahead1, opponent_full]
+levels = [opponent_random, opponent_lookahead1_random,
+          opponent_lookahead1, opponent_full]
 curr = CurriculumManager(levels)
 
 
@@ -18,11 +19,11 @@ agent = AgentMR(state_dim=42, action_dim=7, env=env)
 agent_elo = 1500
 opp_elo = 1500
 
-NUM_EP = 10000
+NUM_EP = 50000
 
 eps = 1                         # initial exploration rate
 EPSILON_ENDING = 0.01             # minimum exploration rate
-EPSILON_DECAY = 0.99995            # slower decay for more exploration
+EPSILON_DECAY = 0.9995            # slower decay for more exploration
 
 
 def update_elo(Ra, Rb, outcome, K=32):
@@ -49,7 +50,7 @@ for ep in range(1, NUM_EP+1):
     agent_elo = update_elo(agent_elo, opp_elo, 1 if win else 0)
     opp_elo = update_elo(opp_elo, agent_elo, 0 if win else 1)
     # maybe print progress
-    if ep % 250 == 0:
+    if ep % 100 == 0:
         print(
             f"Ep {ep} | Lvl {curr.current_level} | WR {sum(curr.recent_results)/(len(curr.recent_results) if len(curr.recent_results) != 0 else 1):.2f} | Elo {agent_elo:.0f}")
 

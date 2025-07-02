@@ -137,6 +137,12 @@ def opponent_random(env):
     return random.choice(env.get_valid_actions())
 
 
+def opponent_lookahead1_random(env):
+    if random.random() < 0.5:
+        return opponent_lookahead1(env)
+    return opponent_random(env)
+
+
 def opponent_lookahead1(env):
     valid = env.get_valid_actions()
     # Win‐in‐1
