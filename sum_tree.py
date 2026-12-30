@@ -38,7 +38,7 @@ class SumTree:
             return idx
 
         # Traverse left or right based on the value s
-        if s <= self.tree[left]:
+        if s < self.tree[left]:
             return self._retrieve(left, s)
         else:
             return self._retrieve(right, s - self.tree[left])
@@ -66,7 +66,7 @@ class SumTree:
             self.write = 0
             self.n_entries = self.capacity
         else:
-            self.n_entries += 1
+            self.n_entries = min(self.capacity, self.n_entries + 1)
 
     def update(self, idx, priority):
         if idx < self.capacity - 1 or idx >= 2 * self.capacity - 1:
@@ -79,7 +79,8 @@ class SumTree:
         self.tree[idx] = priority
 
         # Propagate the change up to the root
-        self._propagate(idx, change)
+        if idx:
+            self._propagate(idx, change)
 
     def get(self, s):
         idx = self._retrieve(0, s)

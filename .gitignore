@@ -5,3 +5,5 @@ __pycache__/
 Graphs/
 test.py
 Training/
+.venv/
+.ruff_cache/

@@ -14,47 +14,38 @@ cd Connect_4
 python -m venv .venv
 ```
 
-Activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS and Linux. Then install the training dependencies:
+Activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` on macOS and Linux. Then run:
 
 ```bash
-python -m pip install torch numpy matplotlib gymnasium imageio ipython
+python -m pip install -r requirements.txt
+python Training.py --episodes 120
+python game.py
 ```
 
-The trainer uses CUDA when available and falls back to the CPU. The visualization module imports Gymnasium, ImageIO and IPython even for training without a display.
+This trains a small model, saves it to `Training/final.pth` and opens the game. You play red. Click a column to drop a piece and the yellow agent replies automatically. Click after a win or draw to restart. Press Esc to quit.
 
-### Check the game rules
+The 120-episode run is a quick check of the pipeline. Expect a beginner opponent. The trainer selects CUDA if available and otherwise runs on CPU.
 
-This example needs only NumPy. The opponent always drops a piece in the last column, so the agent wins along the bottom row in four moves.
-
-```python
-from Connect4Env import Connect4Env
-
-env = Connect4Env(opponent_fn=lambda board: 6)
-state = env.reset()
-assert state.shape == (42,)
-
-for col in [0, 1, 2, 3]:
-    state, reward, done, info = env.step(col)
-
-assert done and reward == 1
-print("Horizontal win verified")
-```
-
-### Train the agent
-
-For a short run, set `NUM_EP = 120` in [Training.py](Training.py). The default is 50,000 episodes. **Before a long run, apply the snapshot guard below** to avoid a crash on promotion.
+## Training and checkpoints
 
 ```bash
-python Training.py
+python Training.py --episodes 50000 --eta 0.8 --output Training/mixed
+python game.py Training/mixed/final.pth
 ```
 
-Every 100 episodes, the trainer prints a line like this one from a short CUDA run:
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `--episodes` | 50000 | Number of games to play from scratch |
+| `--eta` | 0.8 | Fraction of prioritized samples. Use 0 for uniform or 1 for fully prioritized replay. |
+| `--output` | Training | Directory for the final model and opponent snapshots |
 
-```text
-Ep 100 | Lvl 0 | WR 0.52 | Elo 1493
-```
+Each completed run writes `final.pth`, even when the agent never reaches the snapshot threshold. Checkpoints contain network weights only. Use a separate directory for each experiment to avoid overwriting previous weights.
 
-`Lvl` identifies the current opponent. `WR` is the fraction of recent games won at that level. The history clears when the level changes, so a displayed zero can mean the new opponent has yet to play. The Elo estimate tracks the training matchup. To compare checkpoints fairly, evaluate them against the same fixed opponents with exploration disabled.
+Every 100 episodes and at the end of a run, [Training.py](Training.py) prints the episode, opponent level, rolling win rate and an Elo estimate. The win rate displays `n/a` just after a level change because the results window has cleared. The opponent changes during training, so compare checkpoints against fixed opponents with exploration disabled before drawing conclusions about strength.
+
+### Train against a human
+
+Run `python manual_training.py` to train a fresh red agent. It plays first. Click to play yellow and continue across games. Close the window or press Esc to save `Training/manual.pth`. You can then play against it with `python game.py Training/manual.pth`. Learning starts after more than 128 transitions have accumulated.
 
 ## How the agent learns
 
@@ -72,7 +63,7 @@ Ep 100 | Lvl 0 | WR 0.52 | Elo 1493
 | Learning interval | Every 4 agent steps once enough samples are available |
 | Target network | Soft update with a mixing factor of 0.01 |
 
-[MixedReplay.py](MixedReplay.py) stores each transition in both a [uniform buffer](linear_replay.py) and a [prioritized buffer](priority_replay.py) backed by a [sum tree](sum_tree.py). Set `ETA` in `DQN_Agent.py` to change the prioritized fraction.
+[MixedReplay.py](MixedReplay.py) stores each transition in both a [uniform buffer](linear_replay.py) and a [prioritized buffer](priority_replay.py) backed by a [sum tree](sum_tree.py). The prioritized rows stay in sample order so each prediction error updates its own tree entry. Full columns are excluded from both move selection and the next-state value estimate.
 
 ### Opponent curriculum
 
@@ -83,35 +74,22 @@ Ep 100 | Lvl 0 | WR 0.52 | Elo 1493
 | 0 | Picks a random legal column. |
 | 1 | Switches evenly between random play and one-move lookahead. |
 | 2 | Takes an immediate win, blocks an immediate loss, or plays randomly. |
-| 3 | Takes an immediate win and otherwise favors the center column. |
+| 3 | Takes an immediate win, blocks a threat, then favors the center. |
 | 4+ | Uses a frozen network loaded from a saved checkpoint. |
 
-### Snapshot guard for longer runs
+At the highest level, an 80% win rate over a full 100-game window adds a frozen copy of the policy as a new opponent. The snapshot is saved as `snap_<episode>.pth`. The second player sees the board with the signs reversed, so its own pieces are always encoded as +1.
 
-Promotion clears the results window. On reaching the highest level, the snapshot condition in [Training.py](Training.py) can divide by zero. Replace the condition directly above `os.makedirs('Training', exist_ok=True)` with the following and keep the existing indented body:
+## Tests
 
-```python
-if (
-    curr.current_level == len(levels) - 1
-    and len(curr.recent_results) == curr.window_size
-    and sum(curr.recent_results) / curr.window_size >= 0.8
-):
+```bash
+python -m unittest -v
 ```
 
-This waits for a full window before checking the 80% threshold. Qualifying snapshots go to `Training/snap_<integer Elo>.pth` and become new opponents. A short run may produce no checkpoint. The trainer has no automatic final save.
+The tests run Pygame with a virtual display. They cover wins in four directions, blocking, illegal moves, target masking, replay priorities, CPU learning, promotion and demotion, frozen opponents, model loading, a complete game between saved policies, and both interactive modes.
 
-## Play against a checkpoint
+## Code guide
 
-The optional [Pygame interface](game.py) requires a locally trained checkpoint. Install Pygame with `python -m pip install pygame`, then make two edits in `game.py`:
-
-1. Point `Loader` to your checkpoint without the `.pth` suffix. For example, use `model = Loader("Training/snap_1600")` if your file is `Training/snap_1600.pth`. The [loader](model_loader.py) appends the extension.
-2. Replace `env = env.Connect4Env()` with `env = env.Connect4Env(opponent_fn=env.opponent_random)`. The constructor requires an opponent function even though the interface handles turns itself.
-
-Run `python game.py`. Click a legal column to move, then click again to trigger the model's turn.
-
-## Interpreting results
-
-The short run above checks that training starts. It does not measure playing strength. Two implementation details matter for experiments:
-
-- Mixed replay shuffles the batch while keeping the original priority indices. Restore the sample order before applying temporal-difference errors to those indices when evaluating replay strategies.
-- The snapshot opponent and the Pygame model play second but receive the first player's board encoding. Reverse the signs for the second player before drawing conclusions about self-play strength.
+- [Training.py](Training.py) runs the curriculum. The old `GANs.py` entry point forwards to this trainer.
+- [DQN_Agent.py](DQN_Agent.py) defines the network, action selection and learning step.
+- [model_loader.py](model_loader.py) loads saved weights and adapts the board for second-player inference.
+- [game.py](game.py) and [manual_training.py](manual_training.py) share the Pygame board and input handling.

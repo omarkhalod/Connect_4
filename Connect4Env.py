@@ -1,5 +1,6 @@
-import numpy as np
 import random
+
+import numpy as np
 
 AGENT_PIECE = 1
 OPPONENT_PIECE = 2
@@ -21,7 +22,6 @@ class Connect4Env:
 
     def _get_obs(self):
 
-        obs_board = np.copy(self.board)
         processed_board = np.copy(self.board)
         processed_board[processed_board == 2] = -1
 
@@ -40,22 +40,30 @@ class Connect4Env:
     def ThreeInARow(self, piece):
         for c in range(self.cols - 3):
             for r in range(self.rows):
-                if self.board[r, c] == piece and self.board[r, c+1] == piece and \
-                   self.board[r, c+2] == piece and self.board[r, c+3] == piece:
+                if (
+                    self.board[r, c] == piece
+                    and self.board[r, c + 1] == piece
+                    and self.board[r, c + 2] == piece
+                    and self.board[r, c + 3] == piece
+                ):
                     return True
 
     def TwoInARow(self, piece):
         for c in range(self.cols - 1):
             for r in range(self.rows):
-                if self.board[r, c] == piece and self.board[r, c+1] == piece:
+                if self.board[r, c] == piece and self.board[r, c + 1] == piece:
                     return True
 
     def block_opponent(self, piece):
         OPPONENT_PIECE = 2 if piece == 1 else 1
         for c in range(self.cols - 3):
             for r in range(self.rows):
-                if self.board[r, c] == OPPONENT_PIECE and self.board[r, c+1] == OPPONENT_PIECE and \
-                   self.board[r, c+2] == OPPONENT_PIECE and self.board[r, c+3] == 0:
+                if (
+                    self.board[r, c] == OPPONENT_PIECE
+                    and self.board[r, c + 1] == OPPONENT_PIECE
+                    and self.board[r, c + 2] == OPPONENT_PIECE
+                    and self.board[r, c + 3] == 0
+                ):
                     return True
 
     def check_winner(self, piece, board=None):
@@ -64,22 +72,22 @@ class Connect4Env:
         # Horizontal
         for c in range(self.cols - 3):
             for r in range(self.rows):
-                if all(board[r, c+i] == piece for i in range(4)):
+                if all(board[r, c + i] == piece for i in range(4)):
                     return True
         # Vertical
         for c in range(self.cols):
             for r in range(self.rows - 3):
-                if all(board[r+i, c] == piece for i in range(4)):
+                if all(board[r + i, c] == piece for i in range(4)):
                     return True
         # Diagonal /
         for c in range(self.cols - 3):
             for r in range(3, self.rows):
-                if all(board[r-i, c+i] == piece for i in range(4)):
+                if all(board[r - i, c + i] == piece for i in range(4)):
                     return True
         # Diagonal \
         for c in range(self.cols - 3):
             for r in range(self.rows - 3):
-                if all(board[r+i, c+i] == piece for i in range(4)):
+                if all(board[r + i, c + i] == piece for i in range(4)):
                     return True
         return False
 
@@ -111,7 +119,7 @@ class Connect4Env:
         choice = self.opponent_fn(self)
 
         if choice not in self.get_valid_actions():
-            print(f"Invalid action by opponent: {choice}")
+            raise ValueError(f"Invalid action by opponent: {choice}")
 
         self.current_player_env = AGENT_PIECE
         self._drop_piece(choice, OPPONENT_PIECE)
@@ -171,7 +179,7 @@ def opponent_full(env):
     # 2. Try to block agent's win
     for col in valid_actions:
         temp = simulate_move(env, col, AGENT_PIECE)
-        if env.check_winner(AGENT_PIECE):
+        if env.check_winner(AGENT_PIECE, temp):
             return col
     # 3. Prefer center
     center = env.cols // 2
